@@ -84,7 +84,7 @@ ai-trainer-exam/
 
 ## 🙏 致谢
 
-- 理论题库部分最初以 [ericaxuzhao/AI_trainer-](https://github.com/ericaxuzhao/AI_trainer-) 发布，感谢 @hughware 的错题本修复与手机友好版尝试（PR #2）
+- 理论题库与刷题系统源自 [ericaxuzhao/AI_trainer-](https://github.com/ericaxuzhao/AI_trainer-)（该仓库另有社区提交的手机版 PR，未合并主线，详见其 README）
 - 实操可运行版参考 [reni8911/2025-AI-Trainer-practices-FORKED](https://github.com/reni8911/2025-AI-Trainer-practices-FORKED)（fork 自 qgao233）
 - 感谢 Claude 与 OpenAI Codex 在早期整理和代码审查中的协助
 
