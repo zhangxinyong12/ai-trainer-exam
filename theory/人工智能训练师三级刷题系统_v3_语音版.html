@@ -225,7 +225,7 @@ function persistWrongSettings(){LS.set('wrongSettings',state.wrongSettings);}
 
 // 服务端进度合并：启动时拉取 SQLite 中的进度，服务端有的键优先；本地独有的键回推服务器
 (function(){
-  const KEYS=['bankAnswered','bankStats','wrong','examResults','wrongSettings','voiceRate','voiceRole','pracRead'];
+  const KEYS=['bankAnswered','bankStats','wrong','examResults','wrongSettings','voiceRate','voiceRole','voiceAuto','pracRead'];
   window.addEventListener('pagehide',function(){
     try{
       const keys=Object.keys(LS._dirty);if(!keys.length)return;
@@ -249,6 +249,7 @@ function persistWrongSettings(){LS.set('wrongSettings',state.wrongSettings);}
         else if(k==='wrongSettings'){state.wrongSettings=normalizeWrongSettings(srv[k]);persistWrongSettings();}
         else if(k==='voiceRate'&&window._voice)window._voice.rate=Number(srv[k])||1;
         else if(k==='voiceRole'&&window._voice)window._voice.role=srv[k]||'auto';
+        else if(k==='voiceAuto'&&window._voice)window._voice.auto=srv[k]!==false;
         else if(k==='pracRead')window.pracRead=srv[k]||{};
       }catch(e){}
     });
@@ -406,7 +407,7 @@ function removeWrong(key){
 // Render
 // ===== 语音刷题模式（TTS） =====
 window._vs={type:'j',idx:null,spoken:null};
-window._voice={rate:LS.get('voiceRate',1),role:LS.get('voiceRole','auto')};
+window._voice={rate:LS.get('voiceRate',1),role:LS.get('voiceRole','auto'),auto:LS.get('voiceAuto',true)};
 window._VOICE_ROLES=[['auto','自动（推荐）'],['zh-CN-XiaoxiaoNeural','晓晓 · 女声'],['zh-CN-XiaoyiNeural','小艺 · 女声'],['zh-CN-YunxiNeural','云希 · 男声'],['zh-CN-YunjianNeural','云健 · 男声'],['zh-CN-YunyangNeural','云扬 · 播音男声']];
 window._speechOK=null;window._audio=null;window._serverDown=false;window._natVoice=null;
 try{if('speechSynthesis' in window){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=function(){window._scanVoices();};}}catch(e){}
@@ -460,7 +461,12 @@ window.renderVoice=function(){
     const act=k===t;
     h+=`<div class="btn ${act?'':'btn-out'} btn-sm" style="${act?'background:var(--pri);color:#fff':''}" onclick="voiceTypeSwitch('${k}')">${lb} 剩${voiceCountUnanswered(k)}</div>`;
   });
-  h+='<span style="margin-left:auto;font-size:12px;color:var(--sub)">🔊 自动朗读题目与选项；答题后播报解析，答对自动下一题，答错停留复习</span></div></div>';
+  const autoOn=!!window._voice.auto;
+  h+='<label style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--sub)" title="开启后自动朗读题目、选项与解析；关闭后安静刷题，点「重读」可随时听">';
+  h+='<input type="checkbox"'+(autoOn?' checked':'')+' onchange="voiceSetAuto(this.checked)" style="display:none">';
+  h+='<span style="position:relative;flex:none;width:36px;height:20px;border-radius:10px;background:'+(autoOn?'var(--pri)':'#D1D5DB')+';transition:background .2s"><span style="position:absolute;top:2px;left:'+(autoOn?'18px':'2px')+';width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .2s"></span></span>';
+  h+=(autoOn?'🔊 自动朗读':'🔇 自动朗读已关')+'</label></div>';
+  h+='<div style="font-size:12px;color:var(--sub);margin-top:6px">'+(autoOn?'自动朗读题目与选项；答题后播报解析，答对自动下一题，答错停留复习':'已关闭自动朗读，点「重读」可随时听题')+'</div></div>';
   if(!voiceEnsureIdx()){
     return h+'<div class="card" style="text-align:center;padding:40px"><div style="font-size:40px">🎉</div><h2>本题型已刷完！</h2><p style="color:var(--sub)">切换其他题型继续，或去错题本复习。</p><div style="display:flex;gap:8px;justify-content:center;margin-top:12px">'+['j','s','m'].map(k=>`<div class="btn btn-out btn-sm" onclick="voiceTypeSwitch('${k}')">${k==='j'?'判断题':(k==='s'?'单选题':'多选题')}</div>`).join('')+'</div></div>';
   }
@@ -483,14 +489,22 @@ window.voiceNext=function(){
   const t=_vs.type,cur=_vs.idx;
   const from=(cur===null||cur+1>=bank[t].length)?0:cur+1;
   const nxt=voiceUnanswered(t,from);
-  if(nxt<0){speak('本题型已全部完成！');_vs.idx=null;render();return;}
+  if(nxt<0){if(window._voice.auto)speak('本题型已全部完成！');_vs.idx=null;render();return;}
   _vs.idx=nxt;_vs.spoken=null;render();
 };
-window.voiceReplay=function(){_vs.spoken=null;render();};
-window.voiceSetRate=function(r){window._voice.rate=Number(r)||1;LS.set('voiceRate',window._voice.rate);speak('语速已调整');};
-window.voiceSetRole=function(v){window._voice.role=v;LS.set('voiceRole',v);speak('你好，已切换声音。');};
+window.voiceReplay=function(){_vs.spoken=null;window._manualSpeak=true;render();};
+window.voiceSetRate=function(r){window._voice.rate=Number(r)||1;LS.set('voiceRate',window._voice.rate);if(window._voice.auto)speak('语速已调整');};
+window.voiceSetRole=function(v){window._voice.role=v;LS.set('voiceRole',v);if(window._voice.auto)speak('你好，已切换声音。');};
+window.voiceSetAuto=function(v){
+  window._voice.auto=!!v;LS.set('voiceAuto',!!v);
+  try{if(window._audio){window._audio.pause();window._audio=null;}}catch(e){}
+  try{speechSynthesis.cancel();}catch(e){}
+  _vs.spoken=null;render();
+};
 window.voiceAfterRender=function(){
   if(state.tab!==4)return;
+  const manual=!!window._manualSpeak;window._manualSpeak=false;
+  if(!window._voice.auto&&!manual)return;
   const t=_vs.type,list=bank[t];
   if(!list||!list.length)return;
   if(_vs.idx===null||!list[_vs.idx])return;
@@ -504,9 +518,9 @@ window.voiceAfterRender=function(){
       const cur=_vs.idx;
       let s='第'+num+'题，回答正确。';
       if(q.exp)s+='解析：'+q.exp;
-      const go=function(){if(state.tab===4&&_vs.idx===cur&&_vs.spoken==='fb_'+aKey)voiceNext();};
+      const go=window._voice.auto?function(){if(state.tab===4&&_vs.idx===cur&&_vs.spoken==='fb_'+aKey)voiceNext();}:null;
       speak(s,go);
-      setTimeout(go,8000+s.length*400);
+      if(go)setTimeout(go,8000+s.length*400);
     }
     else{
       const ansText=q.type==='j'?(q.a?'正确':'错误'):(Array.isArray(q.a)?q.a.join('、'):q.a);
