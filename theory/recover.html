@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>刷题进度恢复</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:640px;margin:60px auto;padding:0 16px;color:#222;line-height:1.7}
+  h1{font-size:20px} code{background:#f2f2f6;padding:2px 6px;border-radius:4px}
+  pre{background:#f7f7fa;padding:12px;border-radius:8px;white-space:pre-wrap;word-break:break-all}
+  .ok{color:#0a7d32}.warn{color:#b45309}
+</style>
+</head>
+<body>
+<h1>刷题进度恢复工具</h1>
+<p>本页读取<b>当前浏览器、当前地址</b>（127.0.0.1 或 localhost）里保存的刷题进度，合并上传到本地数据库。<b>不会覆盖</b>数据库里已有的记录。</p>
+<p>请在<b>以前做题用过的那个浏览器</b>里，分别用下面两个地址各打开一次（哪个地址做过题就哪个有效）：</p>
+<p><code>http://127.0.0.1:8642/recover.html</code> 和 <code>http://localhost:8642/recover.html</code></p>
+<pre id="out">正在读取…</pre>
+<script>
+(async () => {
+  const out = document.getElementById('out');
+  const KEYS = ['bankAnswered','bankStats','wrong','examResults','wrongSettings','voiceRate','voiceRole','pracRead'];
+  const payload = {};
+  KEYS.forEach(k => {
+    const raw = localStorage.getItem('ai3_' + k);
+    if (raw !== null) { try { payload[k] = JSON.parse(raw); } catch (e) {} }
+  });
+  const found = Object.keys(payload);
+  if (!found.length) {
+    out.innerHTML = '<span class="warn">此浏览器该地址下没有找到刷题数据（ai3_*）。</span><br>换另一个地址或以前做题的浏览器试试。';
+    return;
+  }
+  try {
+    const r = await fetch('/api/merge', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const j = await r.json();
+    const brief = found.map(k => {
+      const v = payload[k];
+      const n = Array.isArray(v) ? v.length + '项' : (v && typeof v === 'object') ? Object.keys(v).length + '条' : v;
+      return k + '=' + n;
+    }).join('，');
+    out.innerHTML = '<span class="ok">✓ 恢复完成</span>，合并了：' + brief + '<br>服务器响应：' + JSON.stringify(j) +
+      '<br><br>现在回到 <a href="/">刷题页</a> 刷新即可看到进度。';
+  } catch (e) {
+    out.innerHTML = '<span class="warn">上传失败：' + e + '（服务器没开？）</span>';
+  }
+})();
+</script>
+</body>
+</html>

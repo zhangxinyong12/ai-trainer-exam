@@ -1,0 +1,13 @@
+# 本地运行时文件，不入库
+tts_cache/
+progress.db
+progress-backup-*.json
+
+# 第三方仓库本地克隆（README 中有链接，不入库）
+practices-forked/
+
+# 编辑器与系统文件
+.claude/
+.neverload/
+Thumbs.db
+.DS_Store
